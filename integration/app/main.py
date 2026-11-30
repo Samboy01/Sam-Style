@@ -17,6 +17,7 @@ from .broker import publish_order, rerun_dead
 from .db import SessionLocal, create_tables
 from .logs import setup_logging
 from .models import OrderStatus
+from .overview import router as overview_router
 from .shopify import verify_webhook
 
 log = setup_logging("integration")
@@ -34,6 +35,8 @@ app = FastAPI(
     version="0.2.0",
     lifespan=lifespan,
 )
+
+app.include_router(overview_router)
 
 HANDLED_TOPIC = "orders/paid"
 

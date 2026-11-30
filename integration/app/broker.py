@@ -103,3 +103,15 @@ def rerun_dead(shopify_order_id: str | None = None) -> list[str]:
     finally:
         connection.close()
     return moved
+
+
+def queue_counts() -> dict[str, int]:
+    """Antal meddelanden som ligger i varje kö just nu (till översiktssidan)."""
+    connection = connect()
+    try:
+        channel = connection.channel()
+        declare_queues(channel)
+        names = [INCOMING] + [retry_queue(i) for i in range(1, len(config.RETRY_DELAYS_SECONDS) + 1)] + [DEAD]
+        return {name: channel.queue_declare(queue=name, passive=True).method.message_count for name in names}
+    finally:
+        connection.close()

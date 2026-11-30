@@ -21,6 +21,7 @@ docker compose up -d --build
 ```
 
 - Webhook: http://localhost:8000/webhooks/shopify/orders (nås från Shopify via tunnel)
+- **Översiktssida för förvaltaren: http://localhost:8000/oversikt.** Webbläsaren frågar efter användarnamn och lösenord. Användarnamnet spelar ingen roll, lösenordet är `INTEGRATION_ADMIN_KEY` i `.env`. Sidan visar klara och misslyckade ordrar senaste dygnet, felkön med orsak och knappar för omkörning, de senaste ordrarna, köernas storlek och när lagersynken senast gick igenom. Den laddas om var 30:e sekund.
 - Orderstatus: http://localhost:8000/admin/orders och `/admin/orders/{shopify_order_id}`, kräver headern `X-Admin-Key` med värdet av `INTEGRATION_ADMIN_KEY` i `.env`. Testsida på http://localhost:8000/docs.
 - Omkörning från felkön: `POST http://localhost:8000/admin/dead-letters/rerun?shopify_order_id=...` (samma `X-Admin-Key`). Utan `shopify_order_id` körs alla ordrar i felkön om.
 - RabbitMQ:s webbgränssnitt: http://localhost:15672 (användare och lösenord: `RABBITMQ_USER` och `RABBITMQ_PASSWORD` i `.env`)
@@ -51,7 +52,7 @@ Alla tre processerna loggar en JSON-rad per händelse till stdout, där Docker s
 
 - **Korrelations-ID** (IFK8): webhooken skapar ett `correlation_id` per order. Det följer med ordern genom kön och står på varje loggrad i integration och worker, så att man kan söka fram hela ordern med ett enda ID. Lagersynken använder ett eget `correlation_id` per körning.
 - **Inga personuppgifter** (IFK3): bara ID:n loggas, aldrig orderinnehållet. Som skyddsnät maskar loggningen automatiskt e-postadresser (`a***@example.com`) och fält som `email`, `name`, `phone`, `address` och `customer`, även i felmeddelanden.
-- **Larm:** när en order hamnar i felkön skrivs en rad på nivå `ERROR` med `"alert": true`.
+- **Larm** (FK6): när en order hamnar i felkön skrivs en rad på nivå `ERROR` med `"alert": true`. Om `ALERT_WEBHOOK_URL` är satt i `.env` skickas larmet också till en chatt (en "incoming webhook" i Slack, Teams eller Discord) med ordernummer, orsak, korrelations-ID och länk till översikten. Ett larm som inte kommer fram stoppar aldrig orderflödet.
 
 Koden finns i `app/logs.py`.
 
@@ -71,6 +72,8 @@ Koden finns i `app/logs.py`.
 | `app/db.py` | Databasanslutning |
 | `app/config.py` | Inställningar från miljövariabler |
 | `app/logs.py` | JSON-loggning och maskning av personuppgifter |
+| `app/overview.py` | Översiktssidan `/oversikt` med omkörning |
+| `app/alerts.py` | Larm till chatt när en order hamnar i felkön |
 
 ## Tester
 

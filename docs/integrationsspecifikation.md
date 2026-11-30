@@ -28,7 +28,7 @@ Webshop ──order──▶ Webhook ──▶ Kö ──▶ Worker ──order�
 | System | Gränssnitt | Autentisering | Ägare |
 |---|---|---|---|
 | **Webshop** (Shopify, butik `sam-bolaget-dev`) | Skickar webhooks. Tar emot anrop via Admin API (GraphQL). | Webhooks: HMAC-signatur. Admin API: åtkomsttoken i header. | E-handel |
-| **Integrationstjänst** (Python, FastAPI) | `POST /webhooks/shopify/orders`, översiktssida, omkörning | Webhook: HMAC. Översikt: intern åtkomst. | IT / förvaltare |
+| **Integrationstjänst** (Python, FastAPI) | `POST /webhooks/shopify/orders`, översiktssida, omkörning | Webhook: HMAC. Översikt (`/oversikt`) och admin-API: lösenord/nyckel, bara intern åtkomst. | IT / förvaltare |
 | **Kö** (RabbitMQ) | AMQP, internt i Docker-nätverket | Användarnamn och lösenord | IT / förvaltare |
 | **Affärssystem** (mini-ERP, FastAPI) | REST/JSON: `POST /orders`, `GET /orders/{id}`, `GET /articles`, `GET /articles/changed?since=` | API-nyckel i header `X-API-Key` | Lager / ekonomi |
 

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import httpx
 import pika.exceptions
 
-from . import broker, config, erp
+from . import alerts, broker, config, erp
 from . import status as order_status
 from .db import SessionLocal, create_tables
 from .logs import setup_logging
@@ -116,8 +116,12 @@ def on_message(channel, method, properties, body: bytes) -> None:
         broker.publish(channel, broker.DEAD, body, headers)
         with SessionLocal() as db:
             order_status.mark_failed(db, order_id, outcome.reason)
-        # Larm (FK6). Just nu en loggrad på nivå ERROR; en riktig larmkanal kommer i #17.
+        # Larm (FK6): en ERROR-rad i loggen, och ett meddelande till förvaltarens chatt.
         log.error("LARM: order till felkön", extra={**ids, "reason": outcome.reason, "alert": True})
+        alerts.send_alert("Order hamnade i felkön", {
+            "Order": headers.get("shopify_order_no"), "Shopify-ID": order_id,
+            "Orsak": outcome.reason, "Korrelations-ID": headers.get("correlation_id"),
+        })
 
     # Bekräfta först när ordern är klar eller ligger säkert i en väntkö eller felkön.
     # Kraschar workern innan dess levereras meddelandet igen, så inget försvinner.

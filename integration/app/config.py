@@ -31,3 +31,9 @@ ERP_TIMEOUT_SECONDS = float(os.environ.get("ERP_TIMEOUT_SECONDS", "10"))
 # Omförsök vid tillfälliga fel: väntetider i sekunder, ett värde per försök.
 # 60,300,900 = nytt försök efter 1, 5 och 15 minuter, sedan till felkön.
 RETRY_DELAYS_SECONDS = [int(x) for x in os.environ.get("RETRY_DELAYS_SECONDS", "60,300,900").split(",") if x.strip()]
+
+# Larm (FK6): adress till en "incoming webhook" i t.ex. Slack, Teams eller Discord.
+# Tom = larmet skrivs bara som en ERROR-rad i loggen.
+ALERT_WEBHOOK_URL = os.environ.get("ALERT_WEBHOOK_URL", "")
+# Länk till översiktssidan som skickas med i larmet
+OVERVIEW_URL = os.environ.get("OVERVIEW_URL", "http://localhost:8000/oversikt")
