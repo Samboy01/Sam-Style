@@ -6,6 +6,7 @@
 - [Sekvensdiagram](sekvensdiagram.md)
 - [Säkerhet och GDPR](sakerhet-och-gdpr.md)
 - [Testplan](testplan.md)
+- [Driftsättningsplan](driftsattningsplan.md)
 - Runbook (driftmanual)
 - Användarguide
 - Arkitekturbeslut (ADR)
