@@ -1,6 +1,17 @@
+# Portarna öppnas bara på 127.0.0.1, alltså bara för den här datorn och inte för andra
+# på samma nätverk. Shopify når webhooken via tunneln, som också körs på den här datorn.
+
+# Dockers loggar roteras: högst 3 filer à 10 MB per container, så att de inte växer för evigt.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # Integrationens egen databas (statustabellen)
   db:
+    logging: *logging
     image: postgres:17
     restart: unless-stopped
     environment:
@@ -8,7 +19,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -19,6 +30,7 @@ services:
 
   # Affärssystemets databas – ett separat system, därför en egen databasserver
   erp-db:
+    logging: *logging
     image: postgres:17
     restart: unless-stopped
     environment:
@@ -35,6 +47,7 @@ services:
 
   # Mini-ERP: REST-API på http://localhost:8001 (testsida på /docs)
   mini-erp:
+    logging: *logging
     build: ./mini-erp
     restart: unless-stopped
     environment:
@@ -43,20 +56,21 @@ services:
       ERP_FAILURE_MODE: ${ERP_FAILURE_MODE:-none}
       ERP_SLOW_SECONDS: ${ERP_SLOW_SECONDS:-10}
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     depends_on:
       erp-db:
         condition: service_healthy
 
   # Kön. Webbgränssnitt på http://localhost:15672
   rabbitmq:
+    logging: *logging
     image: rabbitmq:4-management
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     ports:
-      - "15672:15672"
+      - "127.0.0.1:15672:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
@@ -67,6 +81,7 @@ services:
 
   # Integrationstjänsten: tar emot webhooks på http://localhost:8000
   integration:
+    logging: *logging
     build: ./integration
     restart: unless-stopped
     environment:
@@ -76,7 +91,7 @@ services:
       INTEGRATION_ADMIN_KEY: ${INTEGRATION_ADMIN_KEY}
       RETRY_DELAYS_SECONDS: ${RETRY_DELAYS_SECONDS:-60,300,900}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -85,6 +100,7 @@ services:
 
   # Workern: hämtar ordrar från kön och skickar dem till mini-ERP:t
   worker:
+    logging: *logging
     build: ./integration
     command: ["python", "-m", "app.worker"]
     # Kraschar workern startas den om, och ordern den höll på med levereras igen.
@@ -107,6 +123,7 @@ services:
 
   # Lagersynken: hämtar ändrade saldon från mini-ERP:t och uppdaterar Shopify var 10:e minut
   stock-sync:
+    logging: *logging
     build: ./integration
     command: ["python", "-m", "app.stock_sync"]
     restart: unless-stopped
@@ -123,6 +140,23 @@ services:
         condition: service_healthy
       mini-erp:
         condition: service_started
+
+  # Gallringen: rensar statusrader och felkö-meddelanden äldre än 30 dagar, en gång per dygn (IFK7)
+  cleanup:
+    logging: *logging
+    build: ./integration
+    command: ["python", "-m", "app.cleanup"]
+    restart: unless-stopped
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+      INTEGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      RETRY_DELAYS_SECONDS: ${RETRY_DELAYS_SECONDS:-60,300,900}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      db:
+        condition: service_healthy
 
 volumes:
   db-data:

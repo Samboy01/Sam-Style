@@ -74,7 +74,10 @@ def test_giltig_order_laggs_pa_kon(fake_queue):
     assert r.status_code == 200
     assert r.json()["status"] == "mottagen"
     body, headers = fake_queue[0]
-    assert body == ORDER
+    queued = json.loads(body)
+    assert queued["id"] == 5123456789012 and queued["line_items"]
+    # IFK6: inga personuppgifter på kön
+    assert b"anna@example.com" not in body and b"Storgatan" not in body and b"Anna" not in body
     assert headers["shopify_order_id"] == "5123456789012"
     assert headers["correlation_id"] == r.json()["correlation_id"]
 

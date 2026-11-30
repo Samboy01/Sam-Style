@@ -18,6 +18,7 @@ from .db import SessionLocal, create_tables
 from .logs import setup_logging
 from .models import OrderStatus
 from .overview import router as overview_router
+from .privacy import minimize_order
 from .shopify import verify_webhook
 
 log = setup_logging("integration")
@@ -87,9 +88,9 @@ async def shopify_order_webhook(
                 log.info("Dubblett ignorerad", extra={**ids, "correlation_id": existing.correlation_id})
                 return {"status": "dubblett", "correlation_id": existing.correlation_id}
 
-            # Steg 3b: lägg ordern på kön. Hela Shopify-ordern sparas, så att den kan
-            # mappas om och köras om om mappningen behöver rättas.
-            publish_order(raw_body, {
+            # Steg 3b: lägg ordern på kön. Bara fälten som affärssystemet behöver följer med,
+            # så att kundens namn, e-post och adress aldrig hamnar i kön eller felkön (IFK6).
+            publish_order(json.dumps(minimize_order(order)).encode(), {
                 "correlation_id": correlation_id,
                 "shopify_order_id": shopify_order_id,
                 "shopify_order_no": order.get("name"),

@@ -32,6 +32,10 @@ ERP_TIMEOUT_SECONDS = float(os.environ.get("ERP_TIMEOUT_SECONDS", "10"))
 # 60,300,900 = nytt försök efter 1, 5 och 15 minuter, sedan till felkön.
 RETRY_DELAYS_SECONDS = [int(x) for x in os.environ.get("RETRY_DELAYS_SECONDS", "60,300,900").split(",") if x.strip()]
 
+# Gallring (IFK7): hur länge integrationens egna data sparas, och hur ofta gallringen körs
+RETENTION_DAYS = int(os.environ.get("RETENTION_DAYS", "30"))
+CLEANUP_INTERVAL_SECONDS = int(os.environ.get("CLEANUP_INTERVAL_SECONDS", "86400"))
+
 # Larm (FK6): adress till en "incoming webhook" i t.ex. Slack, Teams eller Discord.
 # Tom = larmet skrivs bara som en ERROR-rad i loggen.
 ALERT_WEBHOOK_URL = os.environ.get("ALERT_WEBHOOK_URL", "")
