@@ -28,6 +28,11 @@ def test_dubblett_i_erp_raknas_som_klar():
     assert handle_order(BODY, fake_erp(409, {"detail": "Ordern finns redan"})).ok
 
 
+def test_dubblett_i_erp_sparar_befintligt_order_id():
+    outcome = handle_order(BODY, fake_erp(409, {"detail": {"message": "Ordern finns redan", "order_id": 17}}))
+    assert outcome.ok and outcome.erp_order_id == 17 and outcome.reason == "Fanns redan i ERP"
+
+
 def test_okant_artikelnummer_till_felkon():
     outcome = handle_order(BODY, fake_erp(422, {"detail": "Okänt artikelnummer: SB-XXX-999"}))
     assert not outcome.ok

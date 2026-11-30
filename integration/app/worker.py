@@ -43,6 +43,15 @@ def _detail(response: httpx.Response) -> str:
         return response.text[:200]
 
 
+def _existing_order_id(response: httpx.Response) -> int | None:
+    """ERP:t skickar med ID:t på den order som redan finns, så att statustabellen kan visa det."""
+    try:
+        detail = response.json().get("detail")
+    except ValueError:
+        return None
+    return detail.get("order_id") if isinstance(detail, dict) else None
+
+
 def handle_order(body: bytes, create_order=erp.create_order) -> Outcome:
     """Behandlar en order från kön (flöde 1, steg 5–6). Pratar inte med kön själv,
     så att den går att testa utan RabbitMQ."""
@@ -62,8 +71,9 @@ def handle_order(body: bytes, create_order=erp.create_order) -> Outcome:
     if response.status_code == 201:
         return Outcome(True, erp_order_id=response.json().get("id"))
     if response.status_code == 409:
-        # Ordern finns redan i ERP:t: behandlas som lyckat (IFK2).
-        return Outcome(True, "Fanns redan i ERP")
+        # Ordern finns redan i ERP:t: behandlas som lyckat (IFK2). Händer t.ex. om ERP:t
+        # skapade ordern men svaret aldrig kom fram (timeout), och ordern sedan försöktes igen.
+        return Outcome(True, "Fanns redan i ERP", erp_order_id=_existing_order_id(response))
     return Outcome(False, f"ERP svarade {response.status_code}: {_detail(response)}",
                    temporary=is_temporary(response.status_code))
 

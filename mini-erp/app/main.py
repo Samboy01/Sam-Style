@@ -121,7 +121,11 @@ def create_order(order_in: OrderIn, db: Session = Depends(get_db)):
     except IntegrityError:
         # Två anrop med samma order kom samtidigt och det andra hann före.
         db.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, {"message": "Ordern finns redan"})
+        existing = db.scalar(select(Order).where(Order.external_order_id == order_in.external_order_id))
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {"message": "Ordern finns redan", "order_id": existing.id if existing else None},
+        )
     db.refresh(order)
     return order
 

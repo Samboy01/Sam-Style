@@ -55,10 +55,16 @@ JSON i båda riktningar. Bara de fält som affärssystemet behöver förs över 
 
 ### 3.4 Dubbletter (idempotens)
 
-Webshoppen kan skicka samma webhook flera gånger. Skydd i två lager (IFK2):
+Samma order kan komma fram flera gånger: webshoppen skickar om en webhook, workern kraschar innan den hunnit bekräfta meddelandet, ett omförsök görs efter en timeout trots att affärssystemet redan skapat ordern, eller förvaltaren kör om en order från felkön. Skydd i två lager (IFK2):
 
-- **Integrationen** sparar webshoppens order-ID och lägger inte en order på kön igen om den redan är mottagen.
-- **Affärssystemet** har en unik nyckel på `external_order_id`. Om ordern redan finns svarar det `409 Conflict`, vilket workern behandlar som lyckat.
+| Lager | Hur | Stoppar |
+|---|---|---|
+| **Integrationen** | Statustabellen har en unik nyckel på webshoppens order-ID. En webhook för en order som redan är mottagen läggs inte på kön igen, utan besvaras med `dubblett`. | Omskickade webhooks |
+| **Affärssystemet** | Unik nyckel på `external_order_id`. Om ordern redan finns svarar det `409 Conflict` med ID:t på den befintliga ordern. Workern behandlar det som lyckat och sparar ID:t i statustabellen. Lagersaldot dras bara av när ordern faktiskt skapas. | Omleveranser från kön, omförsök och omkörningar |
+
+Även lagersynken är skyddad: varje ändring i webshoppen skickas med en unik nyckel (`@idempotent`) och med det saldo vi förväntar oss (`changeFromQuantity`), så att samma ändring inte görs två gånger.
+
+Verifierat 2026-11-30: samma order skickad två gånger via webhooken gav `dubblett`. En order som redan fanns i affärssystemet blev `klar` med rätt order-ID. 10 samtidiga anrop med samma order till affärssystemet gav en `201` och nio `409`, och saldot minskade med exakt 1.
 
 ## 4. Flöde 2: Lagersaldo (affärssystem → webshop)
 
