@@ -56,3 +56,24 @@ def test_mappningsfel_skickas_aldrig_till_erp():
 
 def test_ogiltig_json_till_felkon():
     assert not handle_order(b"inte json", fake_erp(201, {})).ok
+
+
+# --- Tillfälligt eller permanent fel (#14) ---
+
+def test_erp_nere_ar_tillfalligt():
+    assert handle_order(BODY, fake_erp(503, {"detail": "nere"})).temporary
+
+
+def test_timeout_ar_tillfalligt():
+    def timeout(erp_order):
+        raise httpx.ConnectError("ingen kontakt")
+    assert handle_order(BODY, timeout).temporary
+
+
+def test_okant_artikelnummer_ar_permanent():
+    assert not handle_order(BODY, fake_erp(422, {"detail": "Okänt artikelnummer: X"})).temporary
+
+
+def test_mappningsfel_ar_permanent():
+    order = dict(SHOPIFY_ORDER, currency="EUR")
+    assert not handle_order(json.dumps(order).encode(), fake_erp(201, {})).temporary

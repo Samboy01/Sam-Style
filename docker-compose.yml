@@ -74,6 +74,7 @@ services:
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
       INTEGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       INTEGRATION_ADMIN_KEY: ${INTEGRATION_ADMIN_KEY}
+      RETRY_DELAYS_SECONDS: ${RETRY_DELAYS_SECONDS:-60,300,900}
     ports:
       - "8000:8000"
     depends_on:
@@ -93,6 +94,7 @@ services:
       ERP_URL: http://mini-erp:8000
       ERP_API_KEY: ${ERP_API_KEY}
       INTEGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      RETRY_DELAYS_SECONDS: ${RETRY_DELAYS_SECONDS:-60,300,900}
     depends_on:
       rabbitmq:
         condition: service_healthy

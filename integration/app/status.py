@@ -1,15 +1,20 @@
 """Funktioner som flyttar en order mellan statusarna.
 
     mottagen ──▶ skickad ──▶ klar
-                    │
-                    └──▶ fel ──(omkörning, #14)──▶ skickad
+                  │  ▲
+  tillfälligt fel │  │ väntetiden har gått
+                  ▼  │
+                 väntar
+
+    skickad ──▶ fel        permanent fel, eller sista försöket misslyckades
+    fel ──▶ mottagen       omkörning från felkön
 """
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .models import DONE, FAILED, RECEIVED, SENT, OrderStatus
+from .models import DONE, FAILED, RECEIVED, RETRYING, SENT, OrderStatus
 
 
 def get(db: Session, shopify_order_id: str) -> OrderStatus | None:
@@ -68,3 +73,18 @@ def mark_failed(db: Session, shopify_order_id: str, reason: str) -> None:
     row.status = FAILED
     row.last_error = reason
     db.commit()
+
+
+def mark_retrying(db: Session, shopify_order_id: str, reason: str) -> None:
+    row = get(db, shopify_order_id)
+    row.status = RETRYING
+    row.last_error = reason
+    db.commit()
+
+
+def mark_rerun(db: Session, shopify_order_id: str) -> None:
+    """Ordern har flyttats från felkön tillbaka till kön."""
+    row = get(db, shopify_order_id)
+    if row is not None:
+        row.status = RECEIVED
+        db.commit()

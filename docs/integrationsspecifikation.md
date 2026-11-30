@@ -95,9 +95,15 @@ Ett schemalagt jobb körs **var 10:e minut**. Det ger marginal till kravet på m
 
 ```
 mottagen ──▶ skickad ──▶ klar
-                │
-                └──▶ fel ──(omkörning)──▶ skickad
+              │  ▲
+              ▼  │  tillfälligt fel: nytt försök efter väntetiden
+             väntar
+
+skickad ──▶ fel        permanent fel, eller alla omförsök slut
+fel ──▶ mottagen       omkörning från felkön
 ```
+
+`väntar` betyder att ordern ligger i en väntkö inför nästa omförsök. `fel` betyder att den ligger i felkön.
 
 Status, antal försök och senaste felorsak sparas i integrationens egen databas (FK7). Raderna rensas efter 30 dagar (IFK7).
 

@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from . import config
 from . import status as order_status
-from .broker import publish_order
+from .broker import publish_order, rerun_dead
 from .db import SessionLocal, create_tables
 from .models import OrderStatus
 from .shopify import verify_webhook
@@ -133,7 +133,7 @@ class OrderStatusOut(BaseModel):
 @app.get("/admin/orders", response_model=list[OrderStatusOut], tags=["Admin"],
          dependencies=[Depends(require_admin_key)])
 def list_orders(status_filter: str | None = None, limit: int = 50):
-    """Senaste ordrarna, valfritt filtrerade på status (mottagen, skickad, klar, fel)."""
+    """Senaste ordrarna, valfritt filtrerade på status (mottagen, skickad, väntar, klar, fel)."""
     query = select(OrderStatus).order_by(OrderStatus.received_at.desc()).limit(min(limit, 500))
     if status_filter:
         query = query.where(OrderStatus.status == status_filter)
@@ -150,3 +150,27 @@ def get_order(shopify_order_id: str):
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ordern finns inte")
     return row
+
+
+class RerunOut(BaseModel):
+    moved: int
+    shopify_order_ids: list[str | None]
+
+
+@app.post("/admin/dead-letters/rerun", response_model=RerunOut, tags=["Admin"],
+          dependencies=[Depends(require_admin_key)])
+def rerun_dead_letters(shopify_order_id: str | None = None):
+    """Kör om ordrar från felkön (FK4) när felet är åtgärdat.
+
+    Ange shopify_order_id för att köra om en order, eller lämna tomt för att köra om alla.
+    """
+    try:
+        moved = rerun_dead(shopify_order_id)
+    except Exception:
+        log.exception("Omkörning misslyckades")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Kön är inte nåbar, försök igen")
+    with SessionLocal() as db:
+        for order_id in moved:
+            order_status.mark_rerun(db, order_id)
+    log.info("Omkörning: %d ordrar flyttade från felkön: %s", len(moved), moved)
+    return {"moved": len(moved), "shopify_order_ids": moved}

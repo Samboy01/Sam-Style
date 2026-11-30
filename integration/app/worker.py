@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import httpx
 import pika.exceptions
 
-from . import broker, erp
+from . import broker, config, erp
 from . import status as order_status
 from .db import SessionLocal, create_tables
 from .mapping import MappingError, map_order
@@ -24,9 +24,16 @@ log = logging.getLogger("worker")
 
 @dataclass
 class Outcome:
-    ok: bool              # True = klar (eller fanns redan). False = till felkön.
+    ok: bool              # True = klar (eller fanns redan). False = misslyckades.
     reason: str = ""      # felorsak som visas i felkön
     erp_order_id: int | None = None
+    temporary: bool = False  # True = kan gå bättre om en stund (nytt försök). False = permanent.
+
+
+def is_temporary(status_code: int) -> bool:
+    """5xx = fel hos ERP:t (nere, överbelastat) och 429 = för många anrop: värt att försöka igen.
+    Övriga 4xx = något är fel i själva ordern: blir aldrig rätt av att försöka igen."""
+    return status_code >= 500 or status_code == 429
 
 
 def _detail(response: httpx.Response) -> str:
@@ -49,41 +56,60 @@ def handle_order(body: bytes, create_order=erp.create_order) -> Outcome:
     try:
         response = create_order(erp_order)
     except httpx.HTTPError as e:
-        # TODO (#14): tillfälligt fel – försök igen efter 1, 5 och 15 minuter
-        return Outcome(False, f"ERP svarar inte: {type(e).__name__}")
+        # Timeout eller nätverksfel: ERP:t är nere eller långsamt. Tillfälligt.
+        return Outcome(False, f"ERP svarar inte: {type(e).__name__}", temporary=True)
 
     if response.status_code == 201:
         return Outcome(True, erp_order_id=response.json().get("id"))
     if response.status_code == 409:
         # Ordern finns redan i ERP:t: behandlas som lyckat (IFK2).
         return Outcome(True, "Fanns redan i ERP")
-    # TODO (#14): skilj på tillfälliga (5xx) och permanenta (4xx) fel
-    return Outcome(False, f"ERP svarade {response.status_code}: {_detail(response)}")
+    return Outcome(False, f"ERP svarade {response.status_code}: {_detail(response)}",
+                   temporary=is_temporary(response.status_code))
 
 
 def on_message(channel, method, properties, body: bytes) -> None:
     headers = dict(properties.headers or {})
     order_id = headers.get("shopify_order_id")
+    retry_count = int(headers.get("retry_count") or 0)  # antal omförsök hittills
     ids = f"shopify_order_id={order_id} correlation_id={headers.get('correlation_id')}"
 
     with SessionLocal() as db:
         order_status.mark_sent(db, order_id, headers.get("shopify_order_no"), headers.get("correlation_id"))
 
     outcome = handle_order(body)
+    delays = config.RETRY_DELAYS_SECONDS
 
     if outcome.ok:
         with SessionLocal() as db:
             order_status.mark_done(db, order_id, outcome.erp_order_id)
         log.info("Order klar: %s erp_order_id=%s %s", ids, outcome.erp_order_id, outcome.reason)
+
+    elif outcome.temporary and retry_count < len(delays):
+        # Tillfälligt fel: lägg ordern i väntkön för nästa försök (1, 5, 15 min …).
+        attempt = retry_count + 1
+        headers["retry_count"] = attempt
+        headers["error_reason"] = outcome.reason
+        broker.publish(channel, broker.retry_queue(attempt), body, headers,
+                       expiration_ms=delays[retry_count] * 1000)
+        with SessionLocal() as db:
+            order_status.mark_retrying(db, order_id, outcome.reason)
+        log.warning("Tillfälligt fel, nytt försök %d av %d om %d s: %s orsak=%s",
+                    attempt, len(delays), delays[retry_count], ids, outcome.reason)
+
     else:
+        # Permanent fel, eller tillfälligt fel där alla omförsök är slut: till felkön.
+        if outcome.temporary:
+            outcome.reason = f"{outcome.reason} (gav upp efter {retry_count} omförsök)"
         headers["error_reason"] = outcome.reason
         headers["failed_at"] = datetime.now(timezone.utc).isoformat()
         broker.publish(channel, broker.DEAD, body, headers)
         with SessionLocal() as db:
             order_status.mark_failed(db, order_id, outcome.reason)
-        log.warning("Order till felkön: %s orsak=%s", ids, outcome.reason)
+        # Larm (FK6). Just nu en loggrad på nivå ERROR; en riktig larmkanal kommer i #17.
+        log.error("LARM: order till felkön: %s orsak=%s", ids, outcome.reason)
 
-    # Bekräfta först när ordern är klar eller ligger säkert i felkön.
+    # Bekräfta först när ordern är klar eller ligger säkert i en väntkö eller felkön.
     # Kraschar workern innan dess levereras meddelandet igen, så inget försvinner.
     channel.basic_ack(delivery_tag=method.delivery_tag)
 
@@ -94,6 +120,9 @@ def main() -> None:
         try:
             connection = broker.connect()
             channel = connection.channel()
+            # Kvitto från RabbitMQ på varje publicering (till väntkö eller felkö), så att
+            # vi aldrig bekräftar en order som inte hann sparas på sin nya plats.
+            channel.confirm_delivery()
             broker.declare_queues(channel)
             channel.basic_qos(prefetch_count=1)  # en order i taget
             channel.basic_consume(queue=broker.INCOMING, on_message_callback=on_message)

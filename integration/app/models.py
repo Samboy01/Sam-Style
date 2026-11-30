@@ -10,6 +10,7 @@ from .db import Base
 # Statusar enligt integrationsspecifikationen, avsnitt 6
 RECEIVED = "mottagen"  # webhooken har tagit emot ordern och lagt den på kön
 SENT = "skickad"       # workern försöker skicka ordern till ERP:t
+RETRYING = "väntar"    # tillfälligt fel, ligger i en väntkö inför nästa försök
 DONE = "klar"          # ordern finns i ERP:t
 FAILED = "fel"         # ordern ligger i felkön
 
