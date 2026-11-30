@@ -14,6 +14,15 @@ DONE = "klar"          # ordern finns i ERP:t
 FAILED = "fel"         # ordern ligger i felkön
 
 
+class SyncState(Base):
+    """Kommer ihåg när lagersynken senast gick igenom helt (för deltasynken)."""
+
+    __tablename__ = "sync_state"
+
+    name: Mapped[str] = mapped_column(String(50), primary_key=True)
+    last_success_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class OrderStatus(Base):
     __tablename__ = "order_status"
 

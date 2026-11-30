@@ -101,6 +101,25 @@ services:
       mini-erp:
         condition: service_started
 
+  # Lagersynken: hämtar ändrade saldon från mini-ERP:t och uppdaterar Shopify var 10:e minut
+  stock-sync:
+    build: ./integration
+    command: ["python", "-m", "app.stock_sync"]
+    restart: unless-stopped
+    environment:
+      ERP_URL: http://mini-erp:8000
+      ERP_API_KEY: ${ERP_API_KEY}
+      SHOPIFY_SHOP: ${SHOPIFY_SHOP}
+      SHOPIFY_CLIENT_ID: ${SHOPIFY_CLIENT_ID}
+      SHOPIFY_CLIENT_SECRET: ${SHOPIFY_CLIENT_SECRET}
+      SYNC_INTERVAL_SECONDS: ${SYNC_INTERVAL_SECONDS:-600}
+      INTEGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    depends_on:
+      db:
+        condition: service_healthy
+      mini-erp:
+        condition: service_started
+
 volumes:
   db-data:
   erp-db-data:

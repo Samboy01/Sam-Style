@@ -5,6 +5,15 @@ import os
 # Hemligheten som Shopify signerar webhooks med. Tom = alla webhooks avvisas.
 SHOPIFY_WEBHOOK_SECRET = os.environ.get("SHOPIFY_WEBHOOK_SECRET", "")
 
+# Shopify-appen (Dev Dashboard) för lagersynken
+SHOPIFY_SHOP = os.environ.get("SHOPIFY_SHOP", "")
+SHOPIFY_CLIENT_ID = os.environ.get("SHOPIFY_CLIENT_ID", "")
+SHOPIFY_CLIENT_SECRET = os.environ.get("SHOPIFY_CLIENT_SECRET", "")
+
+# Lagersynken: hur ofta den körs, och hur långt bakåt varje körning överlappar den förra
+SYNC_INTERVAL_SECONDS = int(os.environ.get("SYNC_INTERVAL_SECONDS", "600"))
+SYNC_OVERLAP_SECONDS = int(os.environ.get("SYNC_OVERLAP_SECONDS", "60"))
+
 # Integrationens egen databas (statustabellen)
 DATABASE_URL = os.environ.get("INTEGRATION_DATABASE_URL", "sqlite:///integration.db")
 
