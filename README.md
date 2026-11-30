@@ -46,6 +46,12 @@ flowchart LR
 
 **Ordrar** går från Shopify till affärssystemet: händelsestyrt, via en kö. **Lagersaldon** går från affärssystemet till Shopify: schemalagt, bara det som ändrats. Affärssystemet äger saldot. Mer i [integrationsspecifikationen](docs/integrationsspecifikation.md) och [sekvensdiagrammen](docs/sekvensdiagram.md).
 
+### Dataflöden i detalj
+
+Hur datan går mellan Shopify, Cloudflare-tunneln, datorn och de 8 containrarna i Docker. Blått är ordrar (1–7), grönt är lagersaldo (A–B).
+
+![Dataflöden: Shopify, Cloudflare-tunnel, Docker-containrar och mini-ERP](docs/bilder/dataflode.png)
+
 ## Demo
 
 > 🎬 **Demovideo (1–2 min):** *kommer snart.* En order läggs och syns i affärssystemet. Affärssystemet stängs av, ordern väntar i kön och kommer fram när affärssystemet är uppe igen. Manus finns i [demo-manus.md](docs/demo-manus.md).
