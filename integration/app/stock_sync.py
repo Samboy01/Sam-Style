@@ -103,6 +103,13 @@ def run_once(get_changed=erp.get_changed_articles, shopify=None) -> SyncResult:
 
 def main() -> None:
     create_tables()
+    if not config.SHOPIFY_CONFIGURED:
+        # T.ex. första starten med .env.example, eller i GitHub Actions. Resten av integrationen
+        # fungerar ändå. Containern står kvar (i stället för att krascha och startas om hela tiden).
+        log.warning("Lagersynken är avstängd: fyll i SHOPIFY_SHOP, SHOPIFY_CLIENT_ID och "
+                    "SHOPIFY_CLIENT_SECRET i .env och starta om med docker compose up -d")
+        while True:
+            time.sleep(3600)
     shopify = ShopifyClient()  # återanvänds så att åtkomstnyckeln sparas mellan körningar
     if "--once" in sys.argv:
         run_once(shopify=shopify)

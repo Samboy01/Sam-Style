@@ -9,6 +9,9 @@ SHOPIFY_WEBHOOK_SECRET = os.environ.get("SHOPIFY_WEBHOOK_SECRET", "")
 SHOPIFY_SHOP = os.environ.get("SHOPIFY_SHOP", "")
 SHOPIFY_CLIENT_ID = os.environ.get("SHOPIFY_CLIENT_ID", "")
 SHOPIFY_CLIENT_SECRET = os.environ.get("SHOPIFY_CLIENT_SECRET", "")
+# Ifyllt på riktigt, inte tomt eller platshållarna från .env.example?
+SHOPIFY_CONFIGURED = all(v and v not in ("byt-mig", "din-butik")
+                         for v in (SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET))
 
 # Lagersynken: hur ofta den körs, och hur långt bakåt varje körning överlappar den förra
 SYNC_INTERVAL_SECONDS = int(os.environ.get("SYNC_INTERVAL_SECONDS", "600"))

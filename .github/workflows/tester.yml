@@ -45,9 +45,10 @@ jobs:
         # Exemplets platshållare duger som hemligheter i en tillfällig testmiljö.
         run: cp .env.example .env
 
-      - name: Starta containrarna
-        # Lagersynken startas inte: den behöver en riktig Shopify-butik.
-        run: docker compose up -d --build --wait db erp-db mini-erp rabbitmq integration worker
+      - name: Starta alla containrar med ett kommando (IFK9)
+        # --wait väntar tills alla tjänster är igång och friska. Lagersynken startar, men
+        # misslyckas tyst var 10:e minut eftersom det inte finns någon riktig Shopify-butik här.
+        run: docker compose up -d --build --wait
 
       - name: Kör helhetstestet
         run: python tests/e2e/e2e_flow.py

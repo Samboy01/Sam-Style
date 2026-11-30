@@ -57,6 +57,12 @@ services:
       ERP_SLOW_SECONDS: ${ERP_SLOW_SECONDS:-10}
     ports:
       - "127.0.0.1:8001:8000"
+    healthcheck:
+      # Svarar /health? (Python används eftersom curl inte finns i containern)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     depends_on:
       erp-db:
         condition: service_healthy
@@ -92,6 +98,12 @@ services:
       RETRY_DELAYS_SECONDS: ${RETRY_DELAYS_SECONDS:-60,300,900}
     ports:
       - "127.0.0.1:8000:8000"
+    healthcheck:
+      # Svarar /health? (Python används eftersom curl inte finns i containern)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -119,7 +131,7 @@ services:
       db:
         condition: service_healthy
       mini-erp:
-        condition: service_started
+        condition: service_healthy
 
   # Lagersynken: hämtar ändrade saldon från mini-ERP:t och uppdaterar Shopify var 10:e minut
   stock-sync:
@@ -139,7 +151,7 @@ services:
       db:
         condition: service_healthy
       mini-erp:
-        condition: service_started
+        condition: service_healthy
 
   # Gallringen: rensar statusrader och felkö-meddelanden äldre än 30 dagar, en gång per dygn (IFK7)
   cleanup:
