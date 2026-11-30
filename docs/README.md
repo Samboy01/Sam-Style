@@ -5,7 +5,7 @@
 - [Mappningstabell](mappning.md)
 - [Sekvensdiagram](sekvensdiagram.md)
 - [Säkerhet och GDPR](sakerhet-och-gdpr.md)
-- Testplan
+- [Testplan](testplan.md)
 - Runbook (driftmanual)
 - Användarguide
 - Arkitekturbeslut (ADR)

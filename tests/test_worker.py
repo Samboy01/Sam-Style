@@ -39,12 +39,12 @@ def test_okant_artikelnummer_till_felkon():
     assert outcome.reason == "ERP svarade 422: Okänt artikelnummer: SB-XXX-999"
 
 
-def test_erp_nere_till_felkon():
+def test_erp_nere_misslyckas_med_orsak():
     outcome = handle_order(BODY, fake_erp(503, {"detail": "nere"}))
     assert not outcome.ok and "503" in outcome.reason
 
 
-def test_timeout_till_felkon():
+def test_timeout_misslyckas_med_orsak():
     def timeout(erp_order):
         raise httpx.ReadTimeout("för långsamt")
     outcome = handle_order(BODY, timeout)
