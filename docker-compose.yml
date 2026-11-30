@@ -2,6 +2,7 @@ services:
   # Integrationens egen databas (statustabellen)
   db:
     image: postgres:17
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -19,6 +20,7 @@ services:
   # Affärssystemets databas – ett separat system, därför en egen databasserver
   erp-db:
     image: postgres:17
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${ERP_DB_USER}
       POSTGRES_PASSWORD: ${ERP_DB_PASSWORD}
@@ -34,6 +36,7 @@ services:
   # Mini-ERP: REST-API på http://localhost:8001 (testsida på /docs)
   mini-erp:
     build: ./mini-erp
+    restart: unless-stopped
     environment:
       ERP_DATABASE_URL: postgresql+psycopg://${ERP_DB_USER}:${ERP_DB_PASSWORD}@erp-db:5432/${ERP_DB_NAME}
       ERP_API_KEY: ${ERP_API_KEY}
@@ -48,6 +51,7 @@ services:
   # Kön. Webbgränssnitt på http://localhost:15672
   rabbitmq:
     image: rabbitmq:4-management
+    restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}

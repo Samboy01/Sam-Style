@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Security, status
 from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from . import config
@@ -22,7 +22,15 @@ from .seed import seed_articles
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Skapa tabellerna och lägg in startdata när tjänsten startar.
-    Base.metadata.create_all(engine)
+    # Vänta upp till en minut på databasen, eftersom alla containrar startar samtidigt.
+    for attempt in range(30):
+        try:
+            Base.metadata.create_all(engine)
+            break
+        except OperationalError:
+            if attempt == 29:
+                raise
+            await asyncio.sleep(2)
     with SessionLocal() as db:
         seed_articles(db)
     yield
