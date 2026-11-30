@@ -4,7 +4,6 @@ Startas som en egen process: python -m app.worker
 """
 
 import json
-import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -15,11 +14,10 @@ import pika.exceptions
 from . import broker, config, erp
 from . import status as order_status
 from .db import SessionLocal, create_tables
+from .logs import setup_logging
 from .mapping import MappingError, map_order
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-logging.getLogger("pika").setLevel(logging.WARNING)
-log = logging.getLogger("worker")
+log = setup_logging("worker")
 
 
 @dataclass
@@ -82,7 +80,9 @@ def on_message(channel, method, properties, body: bytes) -> None:
     headers = dict(properties.headers or {})
     order_id = headers.get("shopify_order_id")
     retry_count = int(headers.get("retry_count") or 0)  # antal omförsök hittills
-    ids = f"shopify_order_id={order_id} correlation_id={headers.get('correlation_id')}"
+    # Följer med på varje loggrad, så att ordern kan spåras genom hela flödet (IFK8).
+    ids = {"correlation_id": headers.get("correlation_id"), "shopify_order_id": order_id,
+           "shopify_order_no": headers.get("shopify_order_no"), "retry_count": retry_count}
 
     with SessionLocal() as db:
         order_status.mark_sent(db, order_id, headers.get("shopify_order_no"), headers.get("correlation_id"))
@@ -93,7 +93,7 @@ def on_message(channel, method, properties, body: bytes) -> None:
     if outcome.ok:
         with SessionLocal() as db:
             order_status.mark_done(db, order_id, outcome.erp_order_id)
-        log.info("Order klar: %s erp_order_id=%s %s", ids, outcome.erp_order_id, outcome.reason)
+        log.info("Order klar", extra={**ids, "erp_order_id": outcome.erp_order_id, "note": outcome.reason})
 
     elif outcome.temporary and retry_count < len(delays):
         # Tillfälligt fel: lägg ordern i väntkön för nästa försök (1, 5, 15 min …).
@@ -104,8 +104,8 @@ def on_message(channel, method, properties, body: bytes) -> None:
                        expiration_ms=delays[retry_count] * 1000)
         with SessionLocal() as db:
             order_status.mark_retrying(db, order_id, outcome.reason)
-        log.warning("Tillfälligt fel, nytt försök %d av %d om %d s: %s orsak=%s",
-                    attempt, len(delays), delays[retry_count], ids, outcome.reason)
+        log.warning("Tillfälligt fel, nytt försök %d av %d om %d s", attempt, len(delays), delays[retry_count],
+                    extra={**ids, "reason": outcome.reason})
 
     else:
         # Permanent fel, eller tillfälligt fel där alla omförsök är slut: till felkön.
@@ -117,7 +117,7 @@ def on_message(channel, method, properties, body: bytes) -> None:
         with SessionLocal() as db:
             order_status.mark_failed(db, order_id, outcome.reason)
         # Larm (FK6). Just nu en loggrad på nivå ERROR; en riktig larmkanal kommer i #17.
-        log.error("LARM: order till felkön: %s orsak=%s", ids, outcome.reason)
+        log.error("LARM: order till felkön", extra={**ids, "reason": outcome.reason, "alert": True})
 
     # Bekräfta först när ordern är klar eller ligger säkert i en väntkö eller felkön.
     # Kraschar workern innan dess levereras meddelandet igen, så inget försvinner.

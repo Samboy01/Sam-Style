@@ -1,7 +1,6 @@
 """Integrationstjänst: tar emot ordrar från webshoppen och för dem vidare till affärssystemet."""
 
 import json
-import logging
 import secrets
 import uuid
 from contextlib import asynccontextmanager
@@ -16,12 +15,11 @@ from . import config
 from . import status as order_status
 from .broker import publish_order, rerun_dead
 from .db import SessionLocal, create_tables
+from .logs import setup_logging
 from .models import OrderStatus
 from .shopify import verify_webhook
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-logging.getLogger("pika").setLevel(logging.WARNING)
-log = logging.getLogger("integration")
+log = setup_logging("integration")
 
 
 @asynccontextmanager
@@ -57,31 +55,33 @@ async def shopify_order_webhook(
 
     # Steg 2: verifiera signaturen innan vi gör något annat med innehållet.
     if not verify_webhook(raw_body, x_shopify_hmac_sha256, config.SHOPIFY_WEBHOOK_SECRET):
-        log.warning("Webhook avvisad: ogiltig signatur (webhook_id=%s)", x_shopify_webhook_id)
+        log.warning("Webhook avvisad: ogiltig signatur", extra={"shopify_webhook_id": x_shopify_webhook_id})
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Ogiltig signatur")
 
     correlation_id = str(uuid.uuid4())
 
     if x_shopify_topic != HANDLED_TOPIC:
-        log.info("Webhook ignorerad: ämne %s (correlation_id=%s)", x_shopify_topic, correlation_id)
+        log.info("Webhook ignorerad: fel ämne",
+                 extra={"topic": x_shopify_topic, "correlation_id": correlation_id})
         return {"status": "ignorerad", "correlation_id": correlation_id}
 
     try:
         order = json.loads(raw_body)
     except ValueError:
-        log.warning("Webhook avvisad: ogiltig JSON (correlation_id=%s)", correlation_id)
+        log.warning("Webhook avvisad: ogiltig JSON", extra={"correlation_id": correlation_id})
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Ogiltig JSON")
 
     shopify_order_id = str(order.get("id"))
     # Bara ID:n loggas, aldrig e-post, namn eller adress (IFK3).
-    ids = f"order_id={shopify_order_id} name={order.get('name')} webhook_id={x_shopify_webhook_id}"
+    ids = {"shopify_order_id": shopify_order_id, "shopify_order_no": order.get("name"),
+           "shopify_webhook_id": x_shopify_webhook_id}
 
     try:
         with SessionLocal() as db:
             # Steg 3a: registrera ordern. Finns den redan är det en dubblett (IFK2).
             if not order_status.register_received(db, shopify_order_id, order.get("name"), correlation_id):
                 existing = order_status.get(db, shopify_order_id)
-                log.info("Dubblett ignorerad: %s correlation_id=%s", ids, existing.correlation_id)
+                log.info("Dubblett ignorerad", extra={**ids, "correlation_id": existing.correlation_id})
                 return {"status": "dubblett", "correlation_id": existing.correlation_id}
 
             # Steg 3b: lägg ordern på kön. Hela Shopify-ordern sparas, så att den kan
@@ -97,11 +97,11 @@ async def shopify_order_webhook(
             db.commit()
     except Exception:
         # Kön eller databasen är inte nåbar. Svara 503 så att Shopify skickar igen senare (IFK1).
-        log.exception("Kunde inte ta emot ordern: %s correlation_id=%s", ids, correlation_id)
+        log.exception("Kunde inte ta emot ordern", extra={**ids, "correlation_id": correlation_id})
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Tillfälligt fel, försök igen")
 
-    log.info("Order mottagen: %s rader=%d correlation_id=%s",
-             ids, len(order.get("line_items", [])), correlation_id)
+    log.info("Order mottagen", extra={**ids, "rows": len(order.get("line_items", [])),
+                                      "correlation_id": correlation_id})
 
     # Steg 4: svara direkt. Själva överföringen görs av workern.
     return {"status": "mottagen", "correlation_id": correlation_id}
@@ -172,5 +172,5 @@ def rerun_dead_letters(shopify_order_id: str | None = None):
     with SessionLocal() as db:
         for order_id in moved:
             order_status.mark_rerun(db, order_id)
-    log.info("Omkörning: %d ordrar flyttade från felkön: %s", len(moved), moved)
+    log.info("Omkörning från felkön", extra={"moved": len(moved), "shopify_order_ids": moved})
     return {"moved": len(moved), "shopify_order_ids": moved}

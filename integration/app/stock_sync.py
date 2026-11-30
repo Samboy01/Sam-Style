@@ -5,7 +5,6 @@ Startas som en egen process:
     python -m app.stock_sync --once   kör en gång (bra för test och demo)
 """
 
-import logging
 import sys
 import time
 import uuid
@@ -14,12 +13,11 @@ from datetime import datetime, timedelta, timezone
 
 from . import config, erp
 from .db import SessionLocal, create_tables
+from .logs import setup_logging
 from .models import SyncState
 from .shopify_api import ShopifyClient
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-logging.getLogger("httpx").setLevel(logging.WARNING)
-log = logging.getLogger("stock_sync")
+log = setup_logging("stock-sync")
 
 SYNC_NAME = "stock"
 BEGINNING = datetime(2000, 1, 1, tzinfo=timezone.utc)  # första körningen hämtar allt
@@ -47,7 +45,7 @@ def sync_articles(articles: list[dict], shopify, run_id: str) -> SyncResult:
             found = shopify.find_inventory(sku)
             if found is None:
                 # FK8: logga som varning och fortsätt med nästa artikel.
-                log.warning("SKU saknas i webshoppen: %s", sku)
+                log.warning("SKU saknas i webshoppen", extra={"sku": sku, "correlation_id": run_id})
                 result.missing.append(sku)
                 continue
             inventory_item_id, current = found
@@ -56,10 +54,11 @@ def sync_articles(articles: list[dict], shopify, run_id: str) -> SyncResult:
                 continue
             shopify.set_available(inventory_item_id, quantity, current,
                                   f"gid://sam-style-integration/StockSync/{run_id}")
-            log.info("Saldo uppdaterat: %s %s -> %s", sku, current, quantity)
+            log.info("Saldo uppdaterat", extra={"sku": sku, "from_qty": current, "to_qty": quantity,
+                                                "correlation_id": run_id})
             result.updated.append(sku)
         except Exception as e:
-            log.error("Kunde inte uppdatera %s: %s", sku, e)
+            log.error("Kunde inte uppdatera saldo", extra={"sku": sku, "reason": str(e), "correlation_id": run_id})
             result.failed[sku] = str(e)
     return result
 
@@ -94,11 +93,11 @@ def run_once(get_changed=erp.get_changed_articles, shopify=None) -> SyncResult:
             db.merge(state)
             db.commit()
 
-    log.info(
-        "Lagersynk klar: ändrade=%d uppdaterade=%d oförändrade=%d saknas=%d fel=%d sparad_tidpunkt=%s run_id=%s",
-        result.changed, len(result.updated), len(result.unchanged), len(result.missing),
-        len(result.failed), result.complete, run_id,
-    )
+    log.info("Lagersynk klar", extra={
+        "changed": result.changed, "updated": len(result.updated), "unchanged": len(result.unchanged),
+        "missing": len(result.missing), "failed": len(result.failed),
+        "watermark_saved": result.complete, "correlation_id": run_id,
+    })
     return result
 
 

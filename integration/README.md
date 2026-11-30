@@ -39,6 +39,22 @@ orders.incoming ──▶ worker ──▶ ERP:t
 
 Väntköerna har ingen konsument. När ett meddelandes väntetid (`expiration`) har gått ut skickar RabbitMQ själv tillbaka det till `orders.incoming` (dead-letter). Antal omförsök hittills följer med i headern `retry_count`. Väntetiderna ställs in med `RETRY_DELAYS_SECONDS` (standard `60,300,900`). En order som ligger i en väntkö har status `väntar`, och när den hamnar i felkön skrivs en loggrad `LARM` på nivå ERROR (FK6).
 
+## Loggning
+
+Alla tre processerna loggar en JSON-rad per händelse till stdout, där Docker samlar dem (`docker compose logs worker`, eller fliken Logs i Docker Desktop):
+
+```json
+{"time": "2026-11-30T13:52:20.146Z", "level": "INFO", "service": "worker", "logger": "worker",
+ "message": "Order klar", "correlation_id": "8c5f9eac-…", "shopify_order_id": "5005414",
+ "shopify_order_no": "#R5414", "retry_count": 0, "erp_order_id": 28, "note": ""}
+```
+
+- **Korrelations-ID** (IFK8): webhooken skapar ett `correlation_id` per order. Det följer med ordern genom kön och står på varje loggrad i integration och worker, så att man kan söka fram hela ordern med ett enda ID. Lagersynken använder ett eget `correlation_id` per körning.
+- **Inga personuppgifter** (IFK3): bara ID:n loggas, aldrig orderinnehållet. Som skyddsnät maskar loggningen automatiskt e-postadresser (`a***@example.com`) och fält som `email`, `name`, `phone`, `address` och `customer`, även i felmeddelanden.
+- **Larm:** när en order hamnar i felkön skrivs en rad på nivå `ERROR` med `"alert": true`.
+
+Koden finns i `app/logs.py`.
+
 ## Filer
 
 | Fil | Innehåll |
@@ -54,6 +70,7 @@ Väntköerna har ingen konsument. När ett meddelandes väntetid (`expiration`) 
 | `app/models.py`, `app/status.py` | Statustabellen `order_status`: mottagen → skickad → klar / fel |
 | `app/db.py` | Databasanslutning |
 | `app/config.py` | Inställningar från miljövariabler |
+| `app/logs.py` | JSON-loggning och maskning av personuppgifter |
 
 ## Tester
 
