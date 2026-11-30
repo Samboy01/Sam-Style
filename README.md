@@ -1,5 +1,7 @@
 # Orderintegration webshop–affärssystem
 
+[![Tester](https://github.com/Samboy01/Sam-Style/actions/workflows/tester.yml/badge.svg)](https://github.com/Samboy01/Sam-Style/actions/workflows/tester.yml)
+
 Integration som automatiskt för över ordrar från en webshop (Shopify) till ett affärssystem och synkar lagersaldon tillbaka, för det fiktiva klädföretaget Sam Bolaget.
 
 > 🚧 Projektet är under uppbyggnad.
