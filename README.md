@@ -54,7 +54,7 @@ Hur datan går mellan Shopify, Cloudflare-tunneln, datorn och de 8 containrarna 
 
 ## Demo
 
-> 🎬 **Demovideo (1–2 min):** *kommer snart.* En order läggs och syns i affärssystemet. Affärssystemet stängs av, ordern väntar i kön och kommer fram när affärssystemet är uppe igen. Manus finns i [demo-manus.md](docs/demo-manus.md).
+> **Visa själv på två minuter:** en order läggs och syns i affärssystemet, affärssystemet stängs av, ordern väntar i kön och kommer fram när affärssystemet är uppe igen. Steg för steg i [demoguiden](docs/demo-manus.md).
 
 Översiktssidan för förvaltaren, efter ett test där affärssystemet var avstängt. Order `#R1616` gav upp efter tre omförsök, kördes om från felkön och kom fram på femte försöket:
 

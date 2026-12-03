@@ -1,22 +1,22 @@
-# Manus för demovideon (1–2 minuter)
+# Demoguide: visa flödet live (1–2 minuter)
 
-Visar det viktigaste på kort tid: en order kommer fram, affärssystemet går ner, ordern väntar och kommer fram när affärssystemet är uppe igen.
+För en intervju, ett kundmöte eller en inspelning. Visar det viktigaste på kort tid: en order kommer fram, affärssystemet går ner, ordern väntar och kommer fram när affärssystemet är uppe igen.
 
 ## Förberedelser
 
-1. Starta allt med korta väntetider för omförsök, så att videon inte blir lång:
+1. Starta allt med korta väntetider för omförsök, så att demon inte blir lång:
    ```powershell
    $env:RETRY_DELAYS_SECONDS = "10,20,30"; docker compose up -d
    ```
 2. Öppna två fönster sida vid sida:
    - **Vänster:** webbläsaren med översikten, http://localhost:8000/oversikt (inloggad)
    - **Höger:** en terminal i projektmappen
-3. Gör ett provvarv innan du spelar in.
-4. Spela in skärmen med **Win + Alt + R** (Xbox Game Bar, inbyggt i Windows) eller OBS Studio. Win + Alt + R igen stoppar. Filen hamnar i mappen Videor → Inspelningar.
+3. Gör ett provvarv innan.
+4. Ska du spela in: **Win + Alt + R** (Xbox Game Bar, inbyggt i Windows) startar och stoppar inspelningen. Filen hamnar i Videor → Inspelningar.
 
-## Manus
+## Steg för steg
 
-| Tid | Gör | Säg (eller skriv som text i videon) |
+| Tid | Gör | Säg |
 |---|---|---|
 | 0:00 | Visa arkitekturbilden i README | "Det här är en integration som för över ordrar från Shopify till ett affärssystem, och synkar lagersaldon tillbaka." |
 | 0:10 | Kör `python scripts/demo.py order` | "En kund betalar en order. Shopify skickar en webhook, integrationen verifierar signaturen och lägger ordern på en kö." |
@@ -36,6 +36,3 @@ Visar det viktigaste på kort tid: en order kommer fram, affärssystemet går ne
    ```powershell
    Remove-Item Env:RETRY_DELAYS_SECONDS; docker compose up -d
    ```
-2. **Ladda upp videon på GitHub:** gå till repot på github.com, öppna `README.md`, klicka på pennan (Edit) och dra in videofilen där det står *kommer snart* under **Demo**. GitHub laddar upp den och klistrar in en länk. Max 100 MB, så korta videon eller sänk upplösningen om den blir större. Spara med **Commit changes**.
-3. Alternativ: ladda upp på YouTube som *olistad* och länka dit.
-4. Hämta ändringen lokalt med `git pull`.

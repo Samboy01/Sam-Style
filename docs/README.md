@@ -10,4 +10,4 @@
 - [Runbook (driftmanual)](runbook.md)
 - [Användarguide för lager och ekonomi](anvandarguide.md)
 - [Arkitekturbeslut (ADR)](adr/README.md)
-- [Manus för demovideon](demo-manus.md)
+- [Demoguide: visa flödet live](demo-manus.md)
